@@ -1,0 +1,37 @@
+name: Sync Shorts Media
+
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'Comma-separated filenames from nates4dpocket-media.pages.dev'
+        required: true
+        default: 'short-01-passport-4x6.mp4,short-02-wifi-qr-sign.mp4,short-03-pdf-redact.mp4'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download MP4 files from nates4dpocket-media.pages.dev
+        run: |
+          mkdir -p shorts
+          IFS=',' read -ra FILES <<< "${{ github.event.inputs.files }}"
+          for f in "${FILES[@]}"; do
+            f="$(echo "$f" | xargs)"
+            echo "Fetching $f..."
+            curl -fsSL "https://nates4dpocket-media.pages.dev/${f}" -o "shorts/${f}"
+            ls -lh "shorts/${f}"
+          done
+      - name: Commit synced shorts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add shorts/
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync rendered Shorts MP4 media"
+            git push
+          fi
