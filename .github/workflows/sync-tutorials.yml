@@ -1,0 +1,37 @@
+name: Sync 16x9 Tutorials Media
+
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'Comma-separated filenames under tutorials/ from nates4dpocket-media.pages.dev'
+        required: true
+        default: 'tut-01-bank-to-csv.mp4,tut-02-passport-4x6.mp4,tut-03-pdf-redact.mp4'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download 16:9 tutorial MP4 files from nates4dpocket-media.pages.dev
+        run: |
+          mkdir -p tutorials
+          IFS=',' read -ra FILES <<< "${{ github.event.inputs.files }}"
+          for f in "${FILES[@]}"; do
+            f="$(echo "$f" | xargs)"
+            echo "Fetching tutorials/$f..."
+            curl -fsSL "https://nates4dpocket-media.pages.dev/tutorials/${f}" -o "tutorials/${f}"
+            ls -lh "tutorials/${f}"
+          done
+      - name: Commit synced tutorials
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add tutorials/
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync 16:9 voiced tutorial MP4 media"
+            git push
+          fi
